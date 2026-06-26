@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>치이카와 목소리 라벨러 Pro v24</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #2ec4b6;
+            --danger: #e71d36;
+            --warning: #ff9f1c;
+            --dark: #011627;
+            --light: #f6f9fc;
+        }
+        
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+            background-color: var(--light);
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            color: var(--primary);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: white;
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.05);
+        }
+
+        /* 프로그레스 바 레이아웃 */
+        .progress-container {
+            width: 100%;
+            background-color: #e9ecef;
+            border-radius: 8px;
+            height: 24px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #a1c4fd 0%, #c2e9fb 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: var(--dark);
+        }
+
+        /* 업로드 드롭존 */
+        .dropzone {
+            border: 3px dashed #b4d4ff;
+            background-color: #f0f7ff;
+            padding: 40px 20px;
+            border-radius: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--primary);
+            background-color: #e1f0ff;
+        }
+
+        /* 작업장 영역 */
+        .workplace {
+            display: none;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .audio-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 20px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        /* 컨트롤 및 슬라이더 */
+        .control-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            color: #64748b;
+        }
+
+        /* 파일명 편집 창 전면 수정 */
+        .filename-edit-box {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .input-wrapper {
+            display: flex;
+            align-items: center;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+            background: white;
+            transition: border-color 0.2s;
+        }
+
+        .input-wrapper:focus-within {
+            border-color: var(--primary);
+        }
+
+        /* 순차 번호 접두사 가이드 레이블 */
+        .prefix-badge {
+            background: #e2e8f0;
+            color: #475569;
+            padding: 12px 16px;
+            font-weight: bold;
+            font-size: 1rem;
+            border-right: 1px solid #cbd5e1;
+            white-space: nowrap;
+        }
+
+        .filename-input {
+            border: none;
+            outline: none;
+            padding: 12px;
+            font-size: 1rem;
+            width: 100%;
+            font-weight: 500;
+        }
+
+        /* 캐릭터 그리드 버튼 세팅 */
+        .character-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 10px;
+        }
+
+        .char-btn {
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* 캐릭터별 시그니처 컬러 지정 */
+        .char-btn[data-id="1"] { --c: #ffd166; } /* 치이카와 */
+        .char-btn[data-id="2"] { --c: #118ab2; } /* 하치와레 */
+        .char-btn[data-id="3"] { --c: #06d6a0; } /* 우사기 */
+        .char-btn[data-id="4"] { --c: #f78c6b; } /* 모몽가 */
+        .char-btn[data-id="5"] { --c: #8338ec; } /* 쿠리만쥬 */
+        .char-btn[data-id="6"] { --c: #b5179e; } /* 랏코 */
+        .char-btn[data-id="7"] { --c: #00b4d8; } /* 시사 */
+        .char-btn[data-id="8"] { --c: #ff70a6; } /* 파자마파티즈 */
+        .char-btn[data-id="9"] { --c: #4f5d75; } /* 갑옷맨 */
+        .char-btn[data-id="0"] { --c: #6c757d; } /* 기타 */
+
+        .char-btn:hover {
+            border-color: var(--c);
+            background-color: #fafafa;
+        }
+
+        .char-btn.active {
+            background-color: var(--c);
+            border-color: var(--c);
+            color: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .char-btn span {
+            font-size: 0.75rem;
+            opacity: 0.8;
+        }
+
+        /* 하단 액션 로우 */
+        .action-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: #357abd; }
+        .btn-danger { background: #fee2e2; color: var(--danger); border: 1px solid #fca5a5; }
+        .btn-danger:hover { background: #fecaca; }
+        .btn-undo { background: #e2e8f0; color: #475569; }
+        .btn-undo:hover { background: #cbd5e1; }
+
+        /* 대시보드 최종 다운로드 컴포넌트 */
+        .dashboard {
+            margin-top: 25px;
+            border-top: 2px solid #e2e8f0;
+            padding-top: 20px;
+        }
+
+        .download-zone {
+            display: none;
+            margin-top: 15px;
+        }
+
+        .btn-download {
+            width: 100%;
+            background: var(--success);
+            color: white;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(46, 196, 182, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(46, 196, 182, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(46, 196, 182, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>📁 치이카와 목소리 라벨러 Pro v24 📁</h1>
+    
+    <div class="container">
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+            <div class="progress-text" id="progressText">대기 중... 오디오 파일들을 올려주세요.</div>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+            <h3>🎵 오디오 파일들을 한꺼번에 긁어서 던져주세요!</h3>
+            <p style="color: #64748b; font-size: 0.9rem;">(Ctrl+A 다중 선택 드래그 앤 드롭 또는 클릭하여 다중 선택)</p>
+            <input type="file" id="fileInput" multiple accept="audio/*" style="display:none;">
+        </div>
+
+        <div class="workplace" id="workplace">
+            <div class="audio-card">
+                <audio id="audioPlayer" controls loop></audio>
+                
+                <div class="control-row">
+                    <div class="slider-group">
+                        <div class="slider-label">
+                            <span>🔥 실시간 소리 인코딩 증폭 (Gain)</span>
+                            <span id="gainVal" style="color:var(--primary); font-weight:bold;">x1.0 (기본)</span>
+                        </div>
+                        <input type="range" id="gainSlider" min="1" max="7" step="1" value="1">
+                    </div>
+                    <div class="slider-group">
+                        <div class="slider-label">
+                            <span>🎚️ 청음 재생 배속 (Speed)</span>
+                            <span id="speedVal" style="color:var(--warning); font-weight:bold;">1.0x</span>
+                        </div>
+                        <input type="range" id="speedSlider" min="0.8" max="1.5" step="0.1" value="1.0">
+                    </div>
+                </div>
+            </div>
+
+            <div class="filename-edit-box">
+                <label style="font-weight: bold; font-size: 0.9rem; color: #475569;">✏️ 저장될 파일 이름 수정 (앞자리 순차 넘버링 자동 부여)</label>
+                <div class="input-wrapper">
+                    <div class="prefix-badge" id="sequencePrefix">1_</div>
+                    <input type="text" class="filename-input" id="fileNameInput" placeholder="대사를 입력해 주세요.">
+                </div>
+            </div>
+
+            <div class="character-grid" id="charGrid">
+                <button class="char-btn" data-id="1">치이카와 <span>[1]</span></button>
+                <button class="char-btn" data-id="2">하치와레 <span>[2]</span></button>
+                <button class="char-btn" data-id="3">우사기 <span>[3]</span></button>
+                <button class="char-btn" data-id="4">모몽가 <span>[4]</span></button>
+                <button class="char-btn" data-id="5">쿠리만쥬 <span>[5]</span></button>
+                <button class="char-btn" data-id="6">랏코 <span>[6]</span></button>
+                <button class="char-btn" data-id="7">시사 <span>[7]</span></button>
+                <button class="char-btn" data-id="8">파자마파티즈 <span>[8]</span></button>
+                <button class="char-btn" data-id="9">갑옷맨 <span>[9]</span></button>
+                <button class="char-btn" data-id="0">기타 <span>[0]</span></button>
+            </div>
+
+            <div class="action-row">
+                <button class="btn btn-undo" id="undoBtn">⏪ 방금 거 취소 (되돌리기)</button>
+                <button class="btn btn-danger" id="skipBtn">🗑️ 학습 제외 (Delete)</button>
+                <button class="btn btn-primary" id="nextBtn">✓ 저장 후 다음 파일로 (Space)</button>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <h3 style="margin: 0 0 10px 0;">📊 실시간 정제 현황 및 통계</h3>
+            <div id="statsInfo" style="font-size: 0.95rem; color:#475569; line-height: 1.6;">
+                업로드된 파일이 없습니다.
+            </div>
+            <div class="download-zone" id="downloadZone">
+                <button class="btn btn-download" id="downloadBtn">🎁 증폭 및 순차 넘버링 완료된 전처리 ZIP 다운로드 (Enter)</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 전역 코어 인프라 및 상태 변수 변환
+        let filesList = [];
+        let currentIndex = 0;
+        let savedCounter = 1; // 오구님이 요청하신 "저장 한 순서대로 1번부터 매기는 카운터"
+        let processedData = []; // 전처리 인코딩 최종 결과 큐 저장 공간
+        
+        const characterMap = {
+            "1": "치이카와", "2": "하치와레", "3": "우사기", "4": "모몽가", 
+            "5": "쿠리만쥬", "6": "랏코", "7": "시사", "8": "파자마파티즈", 
+            "9": "갑옷맨", "0": "기타"
+        };
+        const gainValueMap = [1.0, 1.2, 1.5, 2.0, 3.0, 4.0, 5.0];
+
+        // Web Audio API 인프라 구조 (Gain 노드 실시간 처리용)
+        let audioCtx = null;
+        let audioSource = null;
+        let gainNode = null;
+
+        // DOM 컴포넌트 추출
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        const workplace = document.getElementById('workplace');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const fileNameInput = document.getElementById('fileNameInput');
+        const sequencePrefix = document.getElementById('sequencePrefix');
+        const charGrid = document.getElementById('charGrid');
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+        const statsInfo = document.getElementById('statsInfo');
+        const downloadZone = document.getElementById('downloadZone');
+        
+        const gainSlider = document.getElementById('gainSlider');
+        const gainVal = document.getElementById('gainVal');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedVal = document.getElementById('speedVal');
+        
+        const nextBtn = document.getElementById('nextBtn');
+        const skipBtn = document.getElementById('skipBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        // 드롭존 트리거 연동 이벤트
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            if(e.dataTransfer.files.length > 0) handleFilesSelect(e.dataTransfer.files);
+        });
+        fileInput.addEventListener('change', (e) => { if(e.target.files.length > 0) handleFilesSelect(e.target.files); });
+
+        // 파일 선택 시 데이터 리스트 적재 및 파싱 엔진 가동
+        function handleFilesSelect(files) {
+            filesList = Array.from(files).filter(file => file.type.startsWith('audio/') || file.name.endsWith('.wav') || file.name.endsWith('.mp3'));
+            if(filesList.length === 0) { alert("처리 가능한 오디오 파일이 없습니다."); return; }
+            
+            currentIndex = 0;
+            savedCounter = 1; // 새 파일 리스트 로드시 카운터 1번으로 초기화
+            processedData = [];
+            
+            // 로컬 스토리지 자동저장 복구 데이터 체크 가드
+            const backup = localStorage.getItem('chiikawa_labeler_v24_backup');
+            if(backup) {
+                const parsedBackup = JSON.parse(backup);
+                if(confirm(`이전 작업 내역이 발견되었습니다. 무호흡 이어하기를 진행할까요?\n(완료 건수: ${parsedBackup.currentIndex}개, 다음 번호: ${parsedBackup.savedCounter}번)`)) {
+                    currentIndex = parsedBackup.currentIndex;
+                    savedCounter = parsedBackup.savedCounter;
+                    processedData = parsedBackup.processedData || [];
+                }
+            }
+            
+            dropzone.style.display = 'none';
+            workplace.style.display = 'flex';
+            downloadZone.style.display = 'none';
+            
+            initAudioContext();
+            loadCurrentFile();
+            updateDashboard();
+        }
+
+        // Web Audio API 파이프라인 초기화
+        function initAudioContext() {
+            if(!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                audioSource = audioCtx.createMediaElementSource(audioPlayer);
+                gainNode = audioCtx.createGain();
+                audioSource.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+            }
+        }
+
+        // 오구님이 요청하신 앞자리 숫자 제거 및 대사 파싱 엔진 모듈 정교화
+        function parsePureDialogue(fileName) {
+            // 확장자 떼기
+            let baseName = fileName.substring(0, fileName.lastIndexOf('.')) || fileName;
+            
+            // 기존 규칙 (숫자_숫자_숫자_대사 [화자] 혹은 숫자_숫자_대사 등)에서 앞자리 숫자와 언더바 패턴을 완전히 제거
+            // 정규식 설명: 문자열 맨 앞부터 매칭되는 (숫자 혹은 언더바) 덩어리를 공백과 함께 싹 날려버립니다.
+            let pureText = baseName.replace(/^[\d_ ]+/, '');
+            
+            // 만약 기존 파일명 뒤에 [화자] 대괄호 묶음 패키지가 남아있다면 이 역시 깔끔하게 걷어냅니다.
+            pureText = pureText.replace(/\s*\[.*\]$/, '');
+            
+            return pureText.trim() || "미정의대사";
+        }
+
+        // 현재 작업 파일 컴포넌트 렌더 로드 및 루프 재생 가동
+        function loadCurrentFile() {
+            if(currentIndex >= filesList.length) {
+                finishProcess();
+                return;
+            }
+
+            const currentFile = filesList[currentIndex];
+            
+            // 배율 접두사 매핑 및 텍스트 자동 채우기 인풋창 포커스 활성화
+            sequencePrefix.innerText = savedCounter + "_";
+            fileNameInput.value = parsePureDialogue(currentFile.name);
+            
+            // 캐릭터 태그 토글 상태 초기화
+            document.querySelectorAll('.char-btn').forEach(btn => btn.classList.remove('active'));
+            
+            // 오디오 소스 주입 및 자동 무한 반복 연속재생 활성화
+            const objectUrl = URL.createObjectURL(currentFile);
+            audioPlayer.src = objectUrl;
+            
+            // 비동기 오디오 락 해제 컨텍스트 가드
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            
+            audioPlayer.play().catch(e => console.log("자동재생 트리거 보안 정책 우회 감지"));
+            
+            // 다음 파일 패스 진입 시 인풋창 자동 포커스 및 텍스트 올 선택 콤보 시스템
+            setTimeout(() => {
+                fileNameInput.focus();
+                fileNameInput.select();
+            }, 50);
+
+            // 재생 플레이어 탭키 스킵 속성 강제 락 주입
+            audioPlayer.setAttribute('tabindex', '-1');
+            
+            applyAudioEffects();
+        }
+
+        // 증폭 및 속도 이펙터 실시간 주입 연산
+        function applyAudioEffects() {
+            if(gainNode) {
+                const idx = parseInt(gainSlider.value) - 1;
+                gainNode.gain.value = gainValueMap[idx];
+                gainVal.innerText = `x${gainValueMap[idx].toFixed(1)}` + (idx > 0 ? " (인코딩 저장 반영)" : " (기본)");
+            }
+            audioPlayer.playbackRate = parseFloat(speedSlider.value);
+            speedVal.innerText = `${parseFloat(speedSlider.value).toFixed(1)}x`;
+        }
+
+        // 슬라이더 조작 리스너 바인딩
+        gainSlider.addEventListener('input', applyAudioEffects);
+        speedSlider.addEventListener('input', applyAudioEffects);
+
+        // 캐릭터 선택 버튼 마우스 토글 및 단축키 바인딩
+        charGrid.addEventListener('click', (e) => {
+            const btn = e.target.closest('.char-btn');
+            if(btn) {
+                btn.classList.toggle('active');
+                // 마우스 클릭 후 강제로 포커스를 빼내어 탭키 스페이스 흐름 유지
+                btn.blur();
+            }
+        });
+
+        // 데이터 임베딩 저장 후 스텝 진행 액션 모듈
+        function saveAndNext(isSkip = false) {
+            if(currentIndex >= filesList.length) return;
+
+            const currentFile = filesList[currentIndex];
+            const originalExt = currentFile.name.substring(currentFile.name.lastIndexOf('.'));
+            
+            let finalName = "";
+            let selectedChars = [];
+            
+            document.querySelectorAll('.char-btn.active').forEach(btn => {
+                selectedChars.push(characterMap[btn.getAttribute('data-id')]);
+            });
+
+            const currentGainIdx = parseInt(gainSlider.value) - 1;
+            const targetGainFactor = gainValueMap[currentGainIdx];
+            
+            // 인코딩 가드: 볼륨이 증폭되었을 경우 오디오 깨짐 방지를 위해 무조건 고음질 고확장 .wav 포맷으로 강제 인코딩 전환
+            let targetExt = currentGainIdx > 0 ? ".wav" : originalExt;
+
+            if(isSkip) {
+                // 학습제외 불량파일 패스 처리시 넘버링 없이 [제외] 접미사 피팅
+                finalName = `${fileNameInput.value.trim()} [제외]${targetExt}`;
+            } else {
+                // 오구님 커스텀 스펙: 저장한 순서대로 매겨지는 순차 접두사 결합 및 캐릭터 대괄호 매칭
+                let charSuffix = selectedChars.length > 0 ? ` [${selectedChars.join(', ')}]` : " [미분류]";
+                finalName = `${savedCounter}_${fileNameInput.value.trim()}${charSuffix}${targetExt}`;
+                savedCounter++; // 정상 저장 완료시에만 순차 번호 카운터 증가!!
+            }
+
+            // 결과 큐에 메타데이터 데이터 구조 세이브
+            processedData.push({
+                index: currentIndex,
+                savedNumber: isSkip ? null : savedCounter - 1,
+                file: currentFile,
+                finalName: finalName,
+                gainFactor: targetGainFactor
+            });
+
+            // 로컬 브라우저 자동 보관소 실시간 영구 세이브 백업
+            currentIndex++;
+            localStorage.setItem('chiikawa_labeler_v24_backup', JSON.stringify({
+                currentIndex,
+                savedCounter,
+                processedData
+            }));
+
+            loadCurrentFile();
+            updateDashboard();
+        }
+
+        // 타임머신 되돌리기 (Undo) 기능 
+        function executeUndo() {
+            if(processedData.length === 0) { alert("되돌릴 이전 작업 내역이 없습니다."); return; }
+            
+            const lastData = processedData.pop();
+            currentIndex = lastData.index;
+            
+            // 만약 방금전 작업이 스킵 제외가 아니라 정상 저장 건이었다면 부여했던 순차 넘버링도 한 칸 원상복구 차감!
+            if(lastData.savedNumber !== null) {
+                savedCounter = lastData.savedNumber;
+            }
+
+            localStorage.setItem('chiikawa_labeler_v24_backup', JSON.stringify({
+                currentIndex,
+                savedCounter,
+                processedData
+            }));
+
+            loadCurrentFile();
+            updateDashboard();
+        }
+
+        // 버튼 클릭 바인딩 액션 피팅
+        nextBtn.addEventListener('click', () => saveAndNext(false));
+        skipBtn.addEventListener('click', () => saveAndNext(true));
+        undoBtn.addEventListener('click', executeUndo);
+
+        // 인터페이스 제어 단축키 시스템 완벽 예외 제어 가드
+        window.addEventListener('keydown', (e) => {
+            const isInputActive = (document.activeElement === fileNameInput);
+            const key = e.key;
+
+            // 1. 이름 편집창 안에서 글자 작성 중일 때 스페이스바 튕김 다운 현상 원천 봉쇄 처리 예외 처리
+            if(isInputActive && key === ' ') {
+                return; // 순수하게 공백 띄어쓰기 텍스트 타이핑 허용
+            }
+
+            // 2. 이름창 내부에서 엔터를 치면 즉시 저장 루틴 발동 전환
+            if(isInputActive && key === 'Enter') {
+                e.preventDefault();
+                saveAndNext(false);
+                return;
+            }
+
+            // 3. 글로벌 전체 마감 화면 상태에서 엔터키 연타 시 즉시 단독 ZIP 다운로드 활성화 트리거
+            if(workplace.style.display === 'none' && filesList.length > 0 && key === 'Enter') {
+                e.preventDefault();
+                downloadBtn.click();
+                return;
+            }
+
+            // 4. 입력창 바깥(캐릭터 포커싱 모드) 상태에서의 쾌속 원스톱 스페이스바 패스 기믹
+            if(!isInputActive && (key === ' ' || key === 'Spacebar')) {
+                e.preventDefault();
+                saveAndNext(false);
+                return;
+            }
+
+            // 5. 학습 제외 Delete 키 연동 연산
+            if(key === 'Delete') {
+                e.preventDefault();
+                saveAndNext(true);
+                return;
+            }
+
+            // 6. 캐릭터 1~9, 0 다이렉트 숫자 패드 체크 매핑 토글
+            if(!isInputActive && characterMap.hasOwnProperty(key)) {
+                e.preventDefault();
+                const btn = document.querySelector(`.char-btn[data-id="${key}"]`);
+                if(btn) btn.classList.toggle('active');
+            }
+        });
+
+        // 실시간 연동 게이지 및 대시보드 렌더 레이아웃
+        function updateDashboard() {
+            const total = filesList.length;
+            if(total === 0) return;
+
+            const percentage = Math.round((currentIndex / total) * 100);
+            progressBar.style.width = `${percentage}%`;
+            progressText.innerText = `진행률: ${percentage}% (${currentIndex} / ${total} 완료)`;
+
+            // 통계 집계 데이터셋 연산
+            let charCounts = {};
+            let skipCount = 0;
+            
+            processedData.forEach(d => {
+                if(d.finalName.includes('[제외]')) {
+                    skipCount++;
+                } else {
+                    // 이름 내부 대괄호 캐릭터 문자열 슬라이싱 추출
+                    const match = d.finalName.match(/\[(.*?)\]/);
+                    if(match && match[1]) {
+                        const chars = match[1].split(', ');
+                        chars.forEach(c => { charCounts[c] = (charCounts[c] || 0) + 1; });
+                    }
+                }
+            });
+
+            let statsHtml = `<b>정제 완료된 오디오 조각:</b> ${processedData.length - skipCount}개<br>`;
+            statsHtml += `<b>학습 제외 불량 클립:</b> ${skipCount}개<br><br>`;
+            statsHtml += `<b>캐릭터별 지분 누적 수량:</b><br><div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">`;
+            
+            for(let c in charCounts) {
+                statsHtml += `<span>📁 ${c}: ${charCounts[c]}개</span>`;
+            }
+            statsHtml += `</div>`;
+            statsInfo.innerHTML = statsHtml;
+        }
+
+        // 공정 올 마감 시 오디오 리소스 완전 차단 및 작업장 display 히든 렌더링
+        function finishProcess() {
+            audioPlayer.pause();
+            audioPlayer.src = ""; // 귀가 편안해지는 고요함 실현 완료
+            
+            workplace.style.display = 'none';
+            downloadZone.style.display = 'block';
+            
+            progressBar.style.width = '100%';
+            progressText.innerText = "모든 오디오 파일 작업 완료! 하단에서 다운로드하세요. ✨";
+            
+            // 영구 세이브 저장소 비워내기
+            localStorage.removeItem('chiikawa_labeler_v24_backup');
+        }
+
+        // JSZip 및 Web Audio API 기반 오디오 인코딩 병렬 가공 처리 다운로드 엔진
+        downloadBtn.addEventListener('click', async () => {
+            downloadBtn.disabled = true;
+            downloadBtn.innerText = "⏳ 오디오 데시벨 증폭 및 최종 전처리 인코딩 압축 중... 잠시만 기다려주세요!";
+            
+            const zip = new JSZip();
+            
+            for(let i=0; i<processedData.length; i++) {
+                const item = processedData[i];
+                
+                // 증폭 배율 슬라이더가 1배(기본)일 경우 별도 인코딩 연산 없이 초고속 원본 바이너리 다이렉트 카피 패킹
+                if(item.gainFactor === 1.0) {
+                    zip.file(item.finalName, item.file);
+                } else {
+                    // 실시간 바이너리 오디오 웨이브 버퍼 컨버팅 연산 엔진 구동 (Gain 증폭 적용)
+                    try {
+                        const arrayBuffer = await item.file.arrayBuffer();
+                        const decodedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                        const amplifiedBlob = await encodeWavWithGain(decodedBuffer, item.gainFactor);
+                        zip.file(item.finalName, amplifiedBlob);
+                    } catch(err) {
+                        console.error("인코딩 변환 실패, 안전을 위해 원본 파일로 우회 대체함", err);
+                        zip.file(item.finalName, item.file);
+                    }
+                }
+            }
+
+            // 압축 팩 굽기 및 다운로드 트리거
+            zip.generateAsync({type:"blob"}).then(function(content) {
+                const element = document.createElement('a');
+                element.href = URL.createObjectURL(content);
+                element.download = "치이카와_순차넘버링_정제_데이터셋.zip";
+                document.body.appendChild(element);
+                element.click();
+                document.body.removeChild(element);
+                
+                downloadBtn.disabled = false;
+                downloadBtn.innerText = "🎁 증폭 및 순차 넘버링 완료된 전처리 ZIP 다운로드 (Enter)";
+            });
+        });
+
+        // 고음질 PCM 오디오 데이터 가인 증폭 및 표준 RIFF WAV 컨버터 인코더 모듈
+        function encodeWavWithGain(audioBuffer, gainFactor) {
+            const numChannels = audioBuffer.numberOfChannels;
+            const sampleRate = audioBuffer.sampleRate;
+            const format = 1; // 1 = Uncompressed PCM
+            const bitDepth = 16;
+            
+            let result;
+            if (numChannels === 2) {
+                result = interleave(audioBuffer.getChannelData(0), audioBuffer.getChannelData(1), gainFactor);
+            } else {
+                result = applyGainMono(audioBuffer.getChannelData(0), gainFactor);
+            }
+            
+            const buffer = new ArrayBuffer(44 + result.length * 2);
+            const view = new DataView(buffer);
+            
+            /* RIFF identifier */
+            writeString(view, 0, 'RIFF');
+            /* file length */
+            view.setUint32(4, 36 + result.length * 2, true);
+            /* RIFF type */
+            writeString(view, 8, 'WAVE');
+            /* format chunk identifier */
+            writeString(view, 12, 'fmt ');
+            /* format chunk length */
+            view.setUint32(16, 16, true);
+            /* sample format (raw) */
+            view.setUint16(20, format, true);
+            /* channel count */
+            view.setUint16(22, numChannels, true);
+            /* sample rate */
+            view.setUint32(24, sampleRate, true);
+            /* byte rate (sample rate * block align) */
+            view.setUint32(28, sampleRate * numChannels * (bitDepth / 8), true);
+            /* block align (channel count * bytes per sample) */
+            view.setUint16(32, numChannels * (bitDepth / 8), true);
+            /* bits per sample */
+            view.setUint16(34, bitDepth, true);
+            /* data chunk identifier */
+            writeString(view, 36, 'data');
+            /* data chunk length */
+            view.setUint32(40, result.length * 2, true);
+            
+            floatTo16BitPCM(view, 44, result);
+            
+            return new Blob([view], {type: 'audio/wav'});
+        }
+
+        function interleave(inputL, inputR, gainFactor) {
+            const length = inputL.length + inputR.length;
+            const result = new Float32Array(length);
+            let index = 0;
+            let inputIndex = 0;
+            while (index < length) {
+                result[index++] = inputL[inputIndex] * gainFactor;
+                result[index++] = inputR[inputIndex] * gainFactor;
+                inputIndex++;
+            }
+            return result;
+        }
+
+        function applyGainMono(input, gainFactor) {
+            const length = input.length;
+            const result = new Float32Array(length);
+            for (let i = 0; i < length; i++) {
+                result[i] = input[i] * gainFactor;
+            }
+            return result;
+        }
+
+        function floatTo16BitPCM(output, offset, input) {
+            for (let i = 0; i < input.length; i++, offset += 2) {
+                let s = Math.max(-1, Math.min(1, input[i]));
+                output.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+    </script>
+</body>
+</html>
